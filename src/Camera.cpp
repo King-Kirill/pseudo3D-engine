@@ -18,18 +18,40 @@ void Camera::DDArayCasting(double dirX, double dirY, double planeX, double plane
 		int player_map_y_thread = player_map_y;
 		double max_dist_thread = max_dist;
 
+		int lines_per_thread = img_w / 4;
+
 		// передаем задачу в пул потоков, чтобы она выполнялась в отдельном потоке
-		auto promise = threadPool->add_task([=]()
+		auto promise_thread_1 = threadPool->add_task([=]()
 		{
 			this->DDAraycastingThread(
 				dirX_thread, dirY_thread, planeX_thread, planeY_thread,
 				player_x_thread, player_y_thread,
 				player_map_x_thread, player_map_y_thread,
-				max_dist_thread
+				max_dist_thread, cameraDots, lines_per_thread
 			);
 		});
 
-		for (int x = 0; x < int(img_w / 2); x++)
+		auto promise_thread_2 = threadPool->add_task([=]()
+			{
+				this->DDAraycastingThread(
+					dirX_thread, dirY_thread, planeX_thread, planeY_thread,
+					player_x_thread, player_y_thread,
+					player_map_x_thread, player_map_y_thread,
+					max_dist_thread, cameraDots, lines_per_thread * 2
+				);
+			});
+
+		auto promise_thread_3 = threadPool->add_task([=]()
+			{
+				this->DDAraycastingThread(
+					dirX_thread, dirY_thread, planeX_thread, planeY_thread,
+					player_x_thread, player_y_thread,
+					player_map_x_thread, player_map_y_thread,
+					max_dist_thread, cameraDots, lines_per_thread * 3
+				);
+			});
+
+		for (int x = 0; x < lines_per_thread; x++)
 		{
 			double cameraX = 2 * x / (double)img_w - 1;
 			double rayDirX = dirX + planeX * cameraX;
@@ -57,7 +79,7 @@ void Camera::DDArayCasting(double dirX, double dirY, double planeX, double plane
 			while (total_line_length > epsilon)
 			{
 				DDArayCounting(rayDirX, rayDirY, sideDistX, sideDistY, deltaDistX, deltaDistY, side, hit,
-					dot_start_pos_x, dot_start_pos_y, dot_map_x, dot_map_y, total_line_length, dirX, dirY, x, cameraDotsLeft, allPerpWallDist);
+					dot_start_pos_x, dot_start_pos_y, dot_map_x, dot_map_y, total_line_length, dirX, dirY, x, cameraDots, allPerpWallDist, 0);
 			}
 
 			if (hit != 1)
@@ -81,42 +103,22 @@ void Camera::DDArayCasting(double dirX, double dirY, double planeX, double plane
 				double dotX = (player_x + (max_dist * rayDirX)) * squareWidth;
 				double dotY = (player_y + (max_dist * rayDirY)) * squareHeight;
 
-				if (cameraDotsLeft.size() >= (x + 1))
-				{
-					cameraDotsLeft[x].emplace_back(dotX, dotY, 0.0, false);
-				}
-				else
-				{
-					std::vector<CameraDot> temp_arr;
-					temp_arr.emplace_back(dotX, dotY, 0.0, false);
-
-					cameraDotsLeft.push_back(temp_arr);
-				}
+				cameraDots[x].emplace_back(dotX, dotY, 0.0, false);
 			}
 		}
 
-		// тоже подумать как оптимизировать, чтобы не ждать пока поток отработает, а сразу вставлять в массив
-		promise.wait();
-
-		cameraDots.insert(cameraDots.end(),
-			cameraDotsLeft.begin(),
-			cameraDotsLeft.end());
-
-		cameraDots.insert(cameraDots.end(),
-			cameraDotsRight.begin(),
-			cameraDotsRight.end());
-
-		cameraDotsLeft.clear();
-		cameraDotsRight.clear();
+		promise_thread_1.wait();
+		promise_thread_2.wait();
+		promise_thread_3.wait();
 	}
 }
 
 // аналогичный DDAraycasting метод, но заточенный на работу в отдельном потоке
-void Camera::DDAraycastingThread(double dirX, double dirY, double planeX, double planeY, double player_x, double player_y, int player_map_x, int player_map_y, double max_dist)
+void Camera::DDAraycastingThread(double dirX, double dirY, double planeX, double planeY, double player_x, double player_y, int player_map_x, int player_map_y, double max_dist, std::vector<std::vector<CameraDot>>& cameraDots_thread, int lines_per_thread)
 {
-	for (int x = 0; x < int(img_w / 2); x++)
+	for (int x = 0; x < int(img_w / 4); x++)
 	{
-		double cameraX = 2 * (x + int(img_w / 2)) / (double)img_w - 1;
+		double cameraX = 2 * (x + lines_per_thread) / (double)img_w - 1;
 		double rayDirX = dirX + planeX * cameraX;
 		double rayDirY = dirY + planeY * cameraX;
 
@@ -142,7 +144,7 @@ void Camera::DDAraycastingThread(double dirX, double dirY, double planeX, double
 		while (total_line_length > epsilon)
 		{
 			DDArayCounting(rayDirX, rayDirY, sideDistX, sideDistY, deltaDistX, deltaDistY, side, hit,
-				dot_start_pos_x, dot_start_pos_y, dot_map_x, dot_map_y, total_line_length, dirX, dirY, x, cameraDotsRight, allPerpWallDist);
+				dot_start_pos_x, dot_start_pos_y, dot_map_x, dot_map_y, total_line_length, dirX, dirY, x, cameraDots_thread, allPerpWallDist, lines_per_thread);
 		}
 
 		if (hit != 1)
@@ -166,23 +168,13 @@ void Camera::DDAraycastingThread(double dirX, double dirY, double planeX, double
 			double dotX = (player_x + (max_dist * rayDirX)) * squareWidth;
 			double dotY = (player_y + (max_dist * rayDirY)) * squareHeight;
 
-			if (cameraDotsRight.size() >= (x + 1))
-			{
-				cameraDotsRight[x].emplace_back(dotX, dotY, 0.0, false);
-			}
-			else
-			{
-				std::vector<CameraDot> temp_arr;
-				temp_arr.emplace_back(dotX, dotY, 0.0, false);
-
-				cameraDotsRight.push_back(temp_arr);
-			}
+			cameraDots_thread[x + lines_per_thread].emplace_back(dotX, dotY, 0.0, false);
 		}
 	}
 }
 
 void Camera::DDArayCounting(double& rayDirX, double& rayDirY, double& sideDistX, double& sideDistY, 
-	double& deltaDistX, double& deltaDistY, int& side, int& hit, double& dot_start_x, double& dot_start_y, int& dot_map_x, int& dot_map_y, double& max_dist, double& dirX, double& dirY, int ray_num, std::vector<std::vector<CameraDot>>& cameraDots_local, double & allPerpWallDist, bool echo)
+	double& deltaDistX, double& deltaDistY, int& side, int& hit, double& dot_start_x, double& dot_start_y, int& dot_map_x, int& dot_map_y, double& max_dist, double& dirX, double& dirY, int ray_num, std::vector<std::vector<CameraDot>>& cameraDots_local, double & allPerpWallDist, int lines_per_thread, bool echo)
 {
 	deltaDistX = (rayDirX == 0) ? 1e30 : std::abs(1 / rayDirX);
 	deltaDistY = (rayDirY == 0) ? 1e30 : std::abs(1 / rayDirY);
@@ -310,28 +302,12 @@ void Camera::DDArayCounting(double& rayDirX, double& rayDirY, double& sideDistX,
 						if (drawEnd >= img_h)drawEnd = img_h - 1;
 					}
 
-					if (cameraDots_local.size() >= (ray_num + 1))
+					cameraDots_local[ray_num + lines_per_thread].emplace_back(dotX, dotY, wallHeight, true, drawStart, drawEnd);
+
+					// получение ссылки в точку на вектор стены
+					if (line_hit_ptr)
 					{
-						cameraDots_local[ray_num].emplace_back(dotX, dotY, wallHeight, true, drawStart, drawEnd);
-
-						// получение ссылки в точку на вектор стены
-						if (line_hit_ptr)
-						{
-							cameraDots_local[ray_num][cameraDots_local[ray_num].size() - 1].line_ptr = line_hit_ptr;
-						}
-					}
-					else
-					{
-						std::vector<CameraDot> temp_arr;
-						temp_arr.emplace_back(dotX, dotY, wallHeight, true, drawStart, drawEnd);
-
-						// получение ссылки в точку на вектор стены
-						if (line_hit_ptr)
-						{
-							temp_arr[temp_arr.size() - 1].line_ptr = line_hit_ptr;
-						}
-
-						cameraDots_local.push_back(temp_arr);
+						cameraDots_local[ray_num + lines_per_thread][cameraDots_local[ray_num + lines_per_thread].size() - 1].line_ptr = line_hit_ptr;
 					}
 
 					if (std::fabs(rayDirX) >= 0.0001)
@@ -463,21 +439,22 @@ void Camera::reserveMemory()
 {
 	cameraDots.resize(img_w);
 
-	cameraDotsLeft.resize(img_w / 2);
-	cameraDotsRight.resize(img_w / 2);
+	cameraDots_thread_1.resize(img_w / 4);
+	cameraDots_thread_2.resize(img_w / 4);
+	cameraDots_thread_3.resize(img_w / 4);
+	cameraDots_thread_4.resize(img_w / 4);
 
-	for (int i = 0; i < img_w; i++)
+	for (int i = 0; i < img_w / 4; i++)
+	{
+		cameraDots_thread_1[i].reserve(max_camera_dots_reserved);
+		cameraDots_thread_2[i].reserve(max_camera_dots_reserved);
+		cameraDots_thread_3[i].reserve(max_camera_dots_reserved);
+		cameraDots_thread_4[i].reserve(max_camera_dots_reserved);
+	}
+
+	for(int i = 0; i < img_w; i++)
 	{
 		cameraDots[i].reserve(max_camera_dots_reserved);
-
-		if (i >= (img_w / 2))
-		{
-			cameraDotsLeft[i - (img_w / 2)].reserve(max_camera_dots_reserved);
-		}
-		else
-		{
-			cameraDotsRight[i].reserve(max_camera_dots_reserved);
-		}
 	}
 }
 
@@ -487,17 +464,18 @@ void Camera::clearReservedMemory()
 	{
 		cameraDots[i].clear();
 		cameraDots[i].shrink_to_fit();
+	}
 
-		if (i >= (cameraDots.size() / 2))
-		{
-			cameraDotsLeft[i - (cameraDots.size() / 2)].clear();
-			cameraDotsLeft[i - (cameraDots.size() / 2)].shrink_to_fit();
-		}
-		else
-		{
-			cameraDotsRight[i].clear();
-			cameraDotsRight[i].shrink_to_fit();
-		}
+	for (int i = 0; i < img_w / 4; i++)
+	{
+		cameraDots_thread_1[i].clear();
+		cameraDots_thread_1[i].shrink_to_fit();
+		cameraDots_thread_2[i].clear();
+		cameraDots_thread_2[i].shrink_to_fit();
+		cameraDots_thread_3[i].clear();
+		cameraDots_thread_3[i].shrink_to_fit();
+		cameraDots_thread_4[i].clear();
+		cameraDots_thread_4[i].shrink_to_fit();
 	}
 }
 
@@ -509,7 +487,6 @@ void Camera::clearCameraDots()
 		{
 			cameraDots[i].clear();
 		}
-		cameraDots.clear();
 	}
 }
 

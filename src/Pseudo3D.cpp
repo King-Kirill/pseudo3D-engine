@@ -18,7 +18,7 @@ void Pseudo3D::rastorization(std::vector<std::vector<LineMap*>>& sectors, std::v
 			checkForRepeat(repeatingLines, *sectorPaths[i], sectorPaths, newSector);
 
 			LineMap& tempSectorPath = *sectorPaths[i];
-			LineMap* vectorPtr = new LineMap(*sectorPaths[i]);
+			auto vectorPtr = sectorPaths[i];
 
 			double startPosX = tempSectorPath.startPosX;
 			double startPosY = tempSectorPath.startPosY;
@@ -756,7 +756,7 @@ void Pseudo3D::performBSP(std::vector<std::vector<LineMap*>>& sectors)
 		{
 			newSector.insert(newSector.end(), sectorPaths[pathIndexes[j]].begin(), sectorPaths[pathIndexes[j]].end());
 		}
-		clearUnusedMemmory_simpleArr(newSector);
+
 		sectors.push_back(std::move(newSector));
 	}
 
@@ -1435,6 +1435,7 @@ void Pseudo3D::addNewLine(double startPosX, double startPosY, double endPosX, do
 	line_ptr->linePtr = vectorPtr;
 
 	vectorPtr->vectorToLines.push_back(line_ptr);
+	vectorPtr->vectorToSquares.push_back(&squareMapArray[mapY][mapX]);
 
 	squareMapArray[mapY][mapX].isEmpty = false;
 	squareMapArray[mapY][mapX].linesList.push_back(line_ptr);

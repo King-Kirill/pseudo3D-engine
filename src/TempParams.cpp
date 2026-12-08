@@ -2,11 +2,13 @@
 #include "../headers/ConstParams.h"
 
 // пул потоков для многопоточной отрисовки
-extern ThreadPool* threadPool = new ThreadPool(1);
+extern ThreadPool* threadPool = new ThreadPool(3);
 
 //инициализация основных массивов
 GridDots** gridDotsArray = NULL;
 SquareMap** squareMapArray = NULL;
+
+uint32_t* frameBuffer = new uint32_t[(img_w - dev_zone_w) * img_h];
 
 std::vector<SectorMap*> sectorsArray;
 
@@ -227,6 +229,90 @@ void initSquareMapArray()
             }
         }
     }
+}
+
+void showSquareMapArray()
+{
+    if (squareMapArray != nullptr)
+    {
+        int total_not_empty = 0;
+        int total_lines = 0;
+
+        for (int i = 0; i < squares_amount_y - 1; i++)
+        {
+            for (int j = 0; j < squares_amount_x - 1; j++)
+            {
+                if (!squareMapArray[i][j].isEmpty)
+                {
+                    total_not_empty++;
+					total_lines += squareMapArray[i][j].linesList.size();
+                }
+            }
+        }
+
+		std::cout << "Total not empty squares: " << total_not_empty << std::endl;
+		std::cout << "Total lines in not empty squares: " << total_lines << std::endl;
+    }
+    else
+    {
+        std::cout << "ERROR: not initialized array" << std::endl;
+    }
+}
+
+void clearVectorsMapArray()
+{
+    for(int i = 0; i < vectorsMapArray.size(); ++i) {
+        if(vectorsMapArray[i] != nullptr) {
+            if(vectorsMapArray[i]->vectorToLines.size() > 0) {
+                for(int j = 0; j < vectorsMapArray[i]->vectorToLines.size(); ++j) {
+                    if(vectorsMapArray[i]->vectorToLines[j] != nullptr) {
+                        delete vectorsMapArray[i]->vectorToLines[j];
+                    }
+                }
+                vectorsMapArray[i]->vectorToLines.clear();
+			}
+
+            delete vectorsMapArray[i];
+		}
+	}
+
+	previousVectorsMapArray.clear();
+}
+
+void clearExposedSquareMapArray(LineMap*& linePtr, LineMap*& toDeleteLine)
+{
+    if(linePtr != nullptr)
+    {
+        for(int i = 0; i < linePtr->vectorToSquares.size(); ++i)
+        {
+            if(linePtr->vectorToSquares[i] != nullptr)
+            {
+                for(int j = 0; j < linePtr->vectorToSquares[i]->linesList.size(); ++j)
+                {
+                    LineMap* line = linePtr->vectorToSquares[i]->linesList[j];
+					std::vector<LineMap*>* linesListPtr = &(linePtr->vectorToSquares[i]->linesList);
+
+                    if(line == toDeleteLine)
+                    {
+                        linesListPtr->erase(
+                            linesListPtr->begin() + j
+                        );
+
+                        if(linesListPtr->empty())
+                        {
+                            linePtr->vectorToSquares[i]->isEmpty = true;
+						}
+
+                        break;
+                    }
+				}
+            }
+        }
+    }
+    else
+    {
+        std::cout << "ERROR: linePtr is nullptr" << std::endl;
+	}
 }
 
 void clearGridDotsArray()

@@ -23,8 +23,6 @@ MapDraw::~MapDraw()
 
 void MapDraw::drawMap()
 {
-    SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
-
     if (gridDotsArray != nullptr)
     {
         clearGridDotsArray();
@@ -71,7 +69,7 @@ void MapDraw::drawMapSmall()
     }
 }
 
-void MapDraw::drawCircle(double centerX, double centerY, double radius, int & squarePosX, int & squarePosY, int & squareRadius)
+void MapDraw::drawCircle(double centerX, double centerY, double radius, int& squarePosX, int& squarePosY, int& squareRadius)
 {
     //dots map drawing
     for (int y = -radius; y <= radius; ++y) {
@@ -115,13 +113,11 @@ void MapDraw::drawMapEdgesSmall()
     drawLine((img_w - dev_zone_w - 1), 0, (img_w - dev_zone_w - 1), additional_window_h, 255, 255, 255);
 }
 
-
 void MapDraw::drawLine(double startX, double startY, double endX, double endY, int colorRed, int colorGreen, int colorBlue)
 {
     SDL_SetRenderDrawColor(renderer, colorRed, colorGreen, colorBlue, 255);
     SDL_RenderDrawLine(renderer, startX, startY, endX, endY);
 }
-
 
 void MapDraw::createCharacter(std::string characterName, int redColor, int greenColor, int blueColor, double characterPosX, double characterPosY, double dirX, double dirY)
 {
@@ -248,6 +244,9 @@ void MapDraw::drawCharacters()
                         }
                     }
 
+                    int temp_player_center_x = 0;
+					int temp_player_center_y = 0;
+
                     if (selected_engine_window != "map")
                     {
                         vx[img_w] = static_cast<Sint16>(mini_map_center_x);
@@ -258,7 +257,7 @@ void MapDraw::drawCharacters()
                         vx[img_w] = static_cast<Sint16>(characters[i]->posX + mini_map_differ_x);
                         vy[img_w] = static_cast<Sint16>(characters[i]->posY + mini_map_differ_y);
                     }
-                    
+
                     filledPolygonRGBA(renderer, vx.data(), vy.data(), img_w + 1, 0, 255, 0, 255);
                 }
             }
@@ -269,8 +268,8 @@ void MapDraw::drawCharacters()
                 drawLine(characters[i]->posX + mini_map_differ_x, characters[i]->posY + mini_map_differ_y, characters[i]->newCamera.echo_posX + mini_map_differ_x, characters[i]->newCamera.echo_posY + mini_map_differ_y, 255, 0, 0);
             }
 
-            if(selected_engine_window == "map")
-            { 
+            if (selected_engine_window == "map")
+            {
                 filledCircleRGBA(renderer, characters[i]->posX + mini_map_differ_x, characters[i]->posY + mini_map_differ_y, charRadius, characters[i]->colorR, characters[i]->colorG, characters[i]->colorB, 255);
 
                 if (characters[i]->role == "main")
@@ -298,7 +297,7 @@ void MapDraw::drawCharacters()
     }
     else 
     {
-        std::cout << "error: aray of textures is empty!" << std::endl;
+        std::cout << "error: array of textures is empty!" << std::endl;
     }
 }
 
@@ -306,7 +305,13 @@ void MapDraw::drawGame(std::string selected_engine_window)
 {
     if (player != nullptr)
     {
-		// добавляем offst для отрисовки в миникарте, чтобы не было наложения на границы окна
+        std::fill(
+            frameBuffer,
+            frameBuffer + (img_w - dev_zone_w) * img_h,
+            0xFF000000
+        );
+
+		// добавляем offset для отрисовки в миникарте, чтобы не было наложения на границы окна
         int draw_step_counter = 0;
         int x_offset = 0;
 
@@ -324,7 +329,7 @@ void MapDraw::drawGame(std::string selected_engine_window)
 
                             int start_x = (img_w - dev_zone_w - x_offset);
 
-                            drawLine(start_x, camera_dot_ptr.drawStart, start_x, camera_dot_ptr.drawEnd, camera_dot_ptr.line_ptr->lineColorR, camera_dot_ptr.line_ptr->lineColorG, camera_dot_ptr.line_ptr->lineColorB);
+                            drawBrezenheimLine(start_x, camera_dot_ptr.drawStart, start_x, camera_dot_ptr.drawEnd, camera_dot_ptr.line_ptr->lineColorR, camera_dot_ptr.line_ptr->lineColorG, camera_dot_ptr.line_ptr->lineColorB);
                         }
                     }
                     else if (selected_engine_window == "game")
@@ -333,7 +338,7 @@ void MapDraw::drawGame(std::string selected_engine_window)
 
                         int start_x = player->newCamera.cameraDots.size() - i;
 
-                        drawLine(start_x, camera_dot_ptr.drawStart, start_x, camera_dot_ptr.drawEnd, camera_dot_ptr.line_ptr->lineColorR, camera_dot_ptr.line_ptr->lineColorG, camera_dot_ptr.line_ptr->lineColorB);
+                        drawBrezenheimLine(start_x, camera_dot_ptr.drawStart, start_x, camera_dot_ptr.drawEnd, camera_dot_ptr.line_ptr->lineColorR, camera_dot_ptr.line_ptr->lineColorG, camera_dot_ptr.line_ptr->lineColorB);
                     }
                 }
             }
@@ -350,6 +355,85 @@ void MapDraw::drawGame(std::string selected_engine_window)
                     draw_step_counter++;
                 }
             }
+        }
+
+        SDL_Texture* texture = SDL_CreateTexture(
+            renderer,
+            SDL_PIXELFORMAT_ARGB8888,
+            SDL_TEXTUREACCESS_STREAMING,
+            img_w - dev_zone_w,
+            img_h
+        );
+
+        SDL_UpdateTexture(
+            texture,
+            nullptr,
+            frameBuffer,
+            (img_w - dev_zone_w) * sizeof(uint32_t)
+        );
+
+        SDL_RenderCopy(renderer, texture, nullptr, nullptr);
+
+        SDL_RenderPresent(renderer);
+    }
+}
+
+void MapDraw::drawBrezenheimLine(
+    int x0, int y0,
+    int x1, int y1,
+    int redColor, int greenColor, int blueColor)
+{
+    // Размеры framebuffer
+    int width = img_w - dev_zone_w;
+    int height = img_h;
+
+    // Разница координат по осям
+    int dx = abs(x1 - x0);
+    int dy = abs(y1 - y0);
+
+    // Направление движения по осям
+    int sx = (x0 < x1) ? 1 : -1;
+    int sy = (y0 < y1) ? 1 : -1;
+
+    // Начальная ошибка
+    int error = dx - dy;
+
+    // Упаковка RGB в uint32_t с полной непрозрачностью
+    uint32_t color =
+        0xFF000000 |
+        (redColor << 16) |
+        (greenColor << 8) |
+        blueColor;
+
+    // Основной цикл рисования
+    while (true)
+    {
+        // Проверка границ framebuffer
+        if (x0 >= 0 && x0 < width && y0 >= 0 && y0 < height)
+        {
+            // Запись пикселя в framebuffer
+            frameBuffer[y0 * width + x0] = color;
+        }
+
+        // Проверка достижения конечной точки
+        if (x0 == x1 && y0 == y1)
+            break;
+
+        // Удвоенная ошибка для определения следующего шага
+        int e2 = 2 * error;
+
+        // Проверяем необходимость движения по X
+        if (e2 > -dy)
+        {
+            error -= dy;
+            x0 += sx;
+        }
+
+        // Проверяем необходимость движения по Y
+        if (e2 < dx)
+        {
+            error += dx;
+            y0 += sy;
         }
     }
 }

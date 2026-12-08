@@ -1,6 +1,7 @@
 #include "../headers/LineMap.h"
 #include "../headers/TempParams.h"
 #include "../headers/SectorMap.h"
+#include "../headers/SquareMap.h"
 
 LineMap::LineMap(double startPosX, double startPosY, double endPosX, double endPosY, double dirX, double dirY)
 {
@@ -32,6 +33,11 @@ LineMap::LineMap()
 	this->lineColorR = currLineColorR;
 	this->lineColorG = currLineColorG;
 	this->lineColorB = currLineColorB;
+}
+
+LineMap::~LineMap()
+{
+	vectorToSquares.clear();
 }
 
 bool LineMap::operator==(const LineMap& other) const

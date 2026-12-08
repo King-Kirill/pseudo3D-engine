@@ -19,6 +19,9 @@ extern GridDots** gridDotsArray;
 //массив нормализованых квадратов для хранения отрисованных расторизованных векторов
 extern SquareMap** squareMapArray;
 
+//массив для хранения отрисованных пикселей (фреймбуфер)
+extern uint32_t* frameBuffer;
+
 //массив содержащий массивы сообщающихся линий (секторов)
 extern std::vector<SectorMap*> sectorsArray;
 
@@ -196,48 +199,8 @@ void clearCharacters();
 void clearSquareMapArray();
 void initSquareMapArray();
 void clearGridDotsArray();
-
-//шаблонные методы очистки памяти
-template<typename T>
-void clearVectorArray(std::vector<T>& vec);
-
-template<typename T>
-void clearUnusedMemmory_simpleArr(std::vector<T>& vec);
-
-template<typename T>
-void clearUnusedMemmory_ArrInArr(std::vector<std::vector<T>>& vec);
-
-template<typename T>
-inline void clearVectorArray(std::vector<T>& vec)
-{
-	std::vector<T>().swap(vec);
-	std::cout << "vectors arr has been cleared, capacity: " << vec.capacity() << std::endl;
-}
-
-template<typename T>
-inline void clearUnusedMemmory_simpleArr(std::vector<T>& vec)
-{
-	vec.resize(vec.size());
-	vec.shrink_to_fit();
-
-	std::cout << "unused memmory has been cleared, capacity: " << vec.capacity() << " is equal to size: " << vec.size() << std::endl;
-}
-
-template<typename T>
-inline void clearUnusedMemmory_ArrInArr(std::vector<std::vector<T>>& vec)
-{
-    for (int i = 0; i < vec.size(); i++)
-    {
-        std::vector<T>& newVec = vec[i];
-
-        newVec.resize(newVec.size());
-        newVec.shrink_to_fit();
-    }
-
-    vec.resize(vec.size());
-    vec.shrink_to_fit();
-
-    std::cout << "unused memmory has been cleared, capacity: " << vec.capacity() << " is equal to size: " << vec.size() << std::endl;
-}
+void showSquareMapArray();
+void clearVectorsMapArray();
+void clearExposedSquareMapArray(LineMap*& linePtr, LineMap*& toDeleteLine);
 
 #endif /* TempParams_hpp */

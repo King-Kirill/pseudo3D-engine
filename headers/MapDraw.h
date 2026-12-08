@@ -21,10 +21,11 @@ public:
 	void drawMap();
 	void drawMapSmall();
 	void drawGame(std::string selected_engine_window);
+	void drawBrezenheimLine(int x0, int y0, int x1, int y1, int r, int g, int b);
 	void drawMapEdges();
 	void drawMapEdgesSmall();
-	void drawCircle(double centerX, double centerY, double radius, int& squarePosX, int& squarePosY, int& squareRadius);
 	void drawLine(double startX, double startY, double endX, double endY, int colorRed, int colorGreen, int colorBlue);
+	void drawCircle(double centerX, double centerY, double radius, int& squarePosX, int& squarePosY, int& squareRadius);
 	void drawCharacters();
 	void drawMapLines(int amountOfSquaresWidth, int amountOfSquaresHeight);
 

@@ -736,6 +736,7 @@ void Game::handleEvents()
 					for (int k = 0; k < vectorsMapArray[vectorIndexes[i]]->vectorToLines.size(); k++)
 					{
 						 delete vectorsMapArray[vectorIndexes[i]]->vectorToLines[k];
+						 clearExposedSquareMapArray(vectorsMapArray[vectorIndexes[i]], vectorsMapArray[vectorIndexes[i]]->vectorToLines[k]);
 					}
 					vectorsMapArray[vectorIndexes[i]]->vectorToLines.clear();
 
@@ -749,6 +750,8 @@ void Game::handleEvents()
 				}
 			}
 			vectorIndexes.clear();
+
+			showSquareMapArray();
 		}
 
 		ImGui::Spacing();
@@ -758,8 +761,6 @@ void Game::handleEvents()
 			{
 				vectorsMapArray[vectorIndexes[i]]->endPosX -= squareWidth;
 				vectorsMapArray[vectorIndexes[i]]->startPosX -= squareWidth;
-
-				std::cout << "previous vectors map array: " << previousVectorsMapArray[vectorIndexes[i]]->vectorToLines.size() << std::endl;
 				 
 				if(vectorsMapArray[vectorIndexes[i]]->vectorToLines.size() > 0)
 				{
@@ -768,6 +769,7 @@ void Game::handleEvents()
 					for (int k = 0; k < vectorsMapArray[vectorIndexes[i]]->vectorToLines.size(); k++)
 					{
 						delete vectorsMapArray[vectorIndexes[i]]->vectorToLines[k];
+						clearExposedSquareMapArray(vectorsMapArray[vectorIndexes[i]], vectorsMapArray[vectorIndexes[i]]->vectorToLines[k]);
 					}
 
 					vectorsMapArray[vectorIndexes[i]]->vectorToLines.clear();
@@ -776,6 +778,8 @@ void Game::handleEvents()
 					mainScene->rastorLine(vectorsMapArray[vectorIndexes[i]], sectorPtr);
 				}
 			}
+
+			showSquareMapArray();
 		}
 		ImGui::SameLine(35);
 		if (ImGui::ArrowButton("##Right", ImGuiDir_Right)) {
@@ -791,6 +795,7 @@ void Game::handleEvents()
 					for (int k = 0; k < vectorsMapArray[vectorIndexes[i]]->vectorToLines.size(); k++)
 					{
 						delete vectorsMapArray[vectorIndexes[i]]->vectorToLines[k];
+						clearExposedSquareMapArray(vectorsMapArray[vectorIndexes[i]], vectorsMapArray[vectorIndexes[i]]->vectorToLines[k]);
 					}
 					vectorsMapArray[vectorIndexes[i]]->vectorToLines.clear();
 					previousVectorsMapArray[vectorIndexes[i]]->vectorToLines.clear();
@@ -798,6 +803,8 @@ void Game::handleEvents()
 					mainScene->rastorLine(vectorsMapArray[vectorIndexes[i]], sectorPtr);
 				}
 			}
+
+			showSquareMapArray();
 		}
 		ImGui::SameLine(72);
 		if (ImGui::ArrowButton("##Up", ImGuiDir_Up)) {
@@ -813,6 +820,7 @@ void Game::handleEvents()
 					for (int k = 0; k < vectorsMapArray[vectorIndexes[i]]->vectorToLines.size(); k++)
 					{
 						delete vectorsMapArray[vectorIndexes[i]]->vectorToLines[k];
+						clearExposedSquareMapArray(vectorsMapArray[vectorIndexes[i]], vectorsMapArray[vectorIndexes[i]]->vectorToLines[k]);
 					}
 					vectorsMapArray[vectorIndexes[i]]->vectorToLines.clear();
 					previousVectorsMapArray[vectorIndexes[i]]->vectorToLines.clear();
@@ -820,6 +828,8 @@ void Game::handleEvents()
 					mainScene->rastorLine(vectorsMapArray[vectorIndexes[i]], sectorPtr);
 				}
 			}
+
+			showSquareMapArray();
 		}
 		ImGui::SameLine(98);
 		if (ImGui::ArrowButton("##Down", ImGuiDir_Down)) {
@@ -835,6 +845,7 @@ void Game::handleEvents()
 					for (int k = 0; k < vectorsMapArray[vectorIndexes[i]]->vectorToLines.size(); k++)
 					{
 						delete vectorsMapArray[vectorIndexes[i]]->vectorToLines[k];
+						clearExposedSquareMapArray(vectorsMapArray[vectorIndexes[i]], vectorsMapArray[vectorIndexes[i]]->vectorToLines[k]);
 					}
 					vectorsMapArray[vectorIndexes[i]]->vectorToLines.clear();
 					previousVectorsMapArray[vectorIndexes[i]]->vectorToLines.clear();
@@ -842,6 +853,8 @@ void Game::handleEvents()
 					mainScene->rastorLine(vectorsMapArray[vectorIndexes[i]], sectorPtr);
 				}
 			}
+
+			showSquareMapArray();
 		}
 
 		ImGui::End();
@@ -1427,7 +1440,7 @@ void Game::render()
 
 	map->countMiniMapCenterDiffer();
 
-	if(selected_engine_window == "map")
+	if (selected_engine_window == "map")
 	{
 		//drawing the map
 		map->drawMap();
@@ -1465,7 +1478,7 @@ void Game::render()
 		{
 			map->drawCharacters();
 		}
-		
+
 		//drawing game window
 		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 		SDL_RenderFillRect(renderer, &mini_rect);
@@ -1474,7 +1487,7 @@ void Game::render()
 		map->drawGame(selected_engine_window);
 		map->drawMapEdgesSmall();
 	}
-	else if(selected_engine_window == "game")
+	else if (selected_engine_window == "game")
 	{
 		//drawing game window
 		map->drawGame(selected_engine_window);
@@ -1517,6 +1530,7 @@ void Game::clean()
 	clearCharacters();
 	clearSquareMapArray();
 	clearGridDotsArray();
+	clearVectorsMapArray();
 
 	ImGui_ImplSDLRenderer2_Shutdown();
 	ImGui_ImplSDL2_Shutdown();
@@ -1525,6 +1539,7 @@ void Game::clean()
 	SDL_DestroyWindow(window);
 	SDL_DestroyRenderer(renderer);
 	SDL_Quit();
+
 	std::cout << "Game was ended" << std::endl;
 }
 

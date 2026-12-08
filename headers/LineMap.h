@@ -7,6 +7,7 @@
 #include <vector>
 
 class SectorMap;
+class SquareMap;
 
 class LineMap
 {
@@ -41,12 +42,16 @@ public:
 	//массив указателей unique_ptr на расторизованные прямые для текущей линии
 	std::vector<LineMap*> vectorToLines;
 
+	//массив указателей на квадраты с расторизованными векторами squareMapArray для упрощенной очистки памяти в дальнейшем
+	std::vector<SquareMap*> vectorToSquares;
+
 	//массив текстур на стену
 	//аналогично два массива - один для внутренней стороны стены, другой для внешней
 	//если pDirX и pDirY == 0, то пользуется и заполняется первый массив
 
 	LineMap(double startPosX, double starPosY, double endPosX, double endPosY, double dirX, double dirY);
 	LineMap();
+	~LineMap();
 
 	//если линия используется одним сектором (если pDirX и pDirY == 0)
 	//указатель на сектор которому принадлежит линия (остается т.к на случай переопределения в приоритете будут смежные указатели)
